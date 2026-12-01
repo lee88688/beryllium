@@ -19,7 +19,12 @@ import {
 } from "@/lib/prefs";
 import { cn } from "cn";
 
-import { readerErrorMessage, type ReaderApi, type ReaderData } from "./api";
+import {
+  readerErrorMessage,
+  settleReport,
+  type ReaderApi,
+  type ReaderData,
+} from "./api";
 import { BookmarkTitleDialog } from "./BookmarkTitleDialog";
 import { DrawerPanel, PANEL_DURATION } from "./DrawerPanel";
 import { HighlightEditor } from "./editor/HighlightEditor";
@@ -279,8 +284,8 @@ export function PdfReader({
   }, [reportProgress]);
 
   const handleExit = () => {
-    void reportProgress();
-    onExit?.();
+    // 和 EPUB 一样：先写完这一次的位置再离开，书架回来就会重新拉列表。
+    void settleReport(reportProgress()).then(() => onExit?.());
   };
 
   const turnPage = (direction: "next" | "prev") => {

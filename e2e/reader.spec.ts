@@ -487,6 +487,37 @@ test.describe("E8 reader basics", () => {
     });
   });
 
+  /**
+   * 用户报的路径：新加的书读完退出，再进去又回到开头，位置像没存下来。
+   *
+   * 两个原因，这条用例把「书架 → 阅读器」这一段（不刷新页面）钉住：
+   * 一是路由把上一次的 loader 数据留在缓存里，阅读器挂载时读到的是旧位置，
+   * 随后每秒上报又把真正的位置覆盖掉（`reader.$id.tsx` 的 `gcTime: 0`）；
+   * 二是书架那个查询的 30s `staleTime`，回来后不重新拉就看不到新进度。
+   */
+  test("reopens at the position saved when leaving (位置不丢)", async ({
+    page,
+  }) => {
+    await openAtChapterOne(page, "e2e-reader-reopen");
+    await toc(page)
+      .getByRole("button", { name: /^Chapter\s*2$/ })
+      .click();
+    await expect.poll(() => sectionIndex(page)).toBe(1);
+    await expectChapterText(page, CHAPTER_TWO_TEXT);
+
+    // 返回书架，再从卡片进同一本：不刷新页面，走的是客户端导航。
+    await page.getByRole("button", { name: "返回书架" }).click();
+    await expect(page).toHaveURL(/\/bookshelf$/);
+    // 书架立刻显示刚读到的进度（不用等 30s 缓存过期）。
+    await expect(page.getByText(/^已读 \d+%$/).first()).toBeVisible({
+      timeout: 5000,
+    });
+
+    await openBook(page);
+    await expect.poll(() => sectionIndex(page), { timeout: 20_000 }).toBe(1);
+    await expectChapterText(page, CHAPTER_TWO_TEXT);
+  });
+
   test("anchors the bubble to a clicked highlight (连续滚动)", async ({
     page,
   }) => {

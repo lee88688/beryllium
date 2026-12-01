@@ -17,7 +17,12 @@ import {
 } from "@/lib/prefs";
 import { cn } from "cn";
 
-import { readerErrorMessage, type ReaderApi, type ReaderBook } from "./api";
+import {
+  readerErrorMessage,
+  settleReport,
+  type ReaderApi,
+  type ReaderBook,
+} from "./api";
 import { BookmarkTitleDialog } from "./BookmarkTitleDialog";
 import { ChapterTail } from "./ChapterTail";
 import { DrawerPanel, PANEL_DURATION } from "./DrawerPanel";
@@ -212,9 +217,9 @@ export function ReaderShell({
   }, [reportProgress]);
 
   const handleExit = () => {
-    // Leaving reports the position immediately instead of waiting for the tick.
-    void reportProgress();
-    onExit?.();
+    // Leaving reports the position immediately instead of waiting for the tick,
+    // and waits for that write: the shelf refetches as soon as it comes back.
+    void settleReport(reportProgress()).then(() => onExit?.());
   };
 
   /**

@@ -6,7 +6,8 @@ import {
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
-import { lazy, Suspense, useCallback, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useCallback, useEffect, useMemo } from "react";
 import { ReaderShell } from "@/features/reader/ReaderShell";
 
 const PdfReader = lazy(() =>
@@ -15,11 +16,22 @@ const PdfReader = lazy(() =>
   })),
 );
 import type { ReaderApi } from "@/features/reader/api";
+import { BOOKS_QUERY_KEY } from "@/features/bookshelf/queries";
 import { getReaderData, updateBookCurrent } from "@/server/fns/books";
 import { addMark, removeMark, updateMark } from "@/server/fns/marks";
 import { me } from "@/server/fns/session";
 
 export const Route = createFileRoute("/reader/$id")({
+  /**
+   * 这份 loader 数据带着「打开瞬间的阅读位置」快照，不能跨访问复用。
+   *
+   * 路由默认会把上一次的 match 留在缓存里，再进来时先用旧数据渲染、再在后台
+   * revalidate；而阅读器只在挂载时读一次 `current`，拿到的就是上一程的旧位置
+   * （刚读完的那本则是空串 → 从头打开），随后每秒一次的上报还会把真正的位置
+   * 覆盖掉。`gcTime: 0` 让 match 在离开时就出缓存，下次进入必须等 loader 返回
+   * 才挂载阅读器。
+   */
+  gcTime: 0,
   validateSearch: (search: Record<string, unknown>): { mark?: number } =>
     parseMarkSearchParam(search.mark),
   beforeLoad: async () => {
@@ -50,6 +62,20 @@ function ReaderPage() {
   const { mark } = Route.useSearch();
   const navigate = useNavigate();
   const router = useRouter();
+  const client = useQueryClient();
+
+  /**
+   * 阅读器是唯一改阅读进度的地方，离开时把书架列表标记为过期：那个查询的
+   * `staleTime` 是 30s，不主动失效的话，刚从阅读器回到书架还会显示进去之前
+   * 的进度（新的书则是「没读过」）。放在卸载里而不是 `handleExit`，返回书架
+   * 也可能走浏览器后退。
+   */
+  useEffect(
+    () => () => {
+      void client.invalidateQueries({ queryKey: BOOKS_QUERY_KEY });
+    },
+    [client],
+  );
 
   /** Bridge from the reader shell to the server functions (see `reader/api.ts`). */
   const api = useMemo<ReaderApi>(
@@ -87,7 +113,7 @@ function ReaderPage() {
   }, [router]);
 
   const handleExit = useCallback(() => {
-    // `ReaderShell` reports the current CFI before calling `onExit`.
+    // 阅读器在调用 `onExit` 之前已经把这次的位置写完（`settleReport`）。
     void navigate({ to: "/bookshelf" });
   }, [navigate]);
 

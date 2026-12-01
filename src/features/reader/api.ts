@@ -63,3 +63,20 @@ export function readerErrorMessage(error: unknown): string {
   if (typeof error === "string" && error) return error;
   return "操作失败，请重试";
 }
+
+/** 离开阅读器时等进度写完的上限（见 `settleReport`）。 */
+const EXIT_REPORT_TIMEOUT_MS = 1000;
+
+/**
+ * 离开阅读器前把最后这一次进度写完再走：书架回来后会重新拉书列表（见
+ * `routes/reader.$id.tsx` 里的缓存失效），读到的必须是这一程的位置。服务端
+ * 没响应时也不能把人困在阅读器里，所以最多等 {@link EXIT_REPORT_TIMEOUT_MS}。
+ */
+export async function settleReport(report: Promise<void>): Promise<void> {
+  await Promise.race([
+    report,
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, EXIT_REPORT_TIMEOUT_MS);
+    }),
+  ]);
+}
