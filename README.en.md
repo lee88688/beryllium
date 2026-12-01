@@ -94,7 +94,7 @@ Uploaded EPUBs are converted to asar (a tar-like archive of the extracted tree);
 
 ## how to development
 
-Node.js >= 24 and pnpm (`corepack enable pnpm`) are required.
+Node.js >= 24 and pnpm >= 12.13 are required (`npm i -g pnpm@12`; corepack cannot resolve a minimum-version range).
 
 The rendering core, foliate-js, is vendored as a git submodule (`vendor/foliate-js`, commit pinned in `git submodule status`), so a clone has to bring it along:
 

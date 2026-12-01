@@ -2,32 +2,38 @@ FROM node:24-alpine AS base
 
 RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.ustc.edu.cn/g' /etc/apk/repositories
 
+# pnpm comes from the registry rather than corepack: package.json declares a
+# minimum version (devEngines), not an exact pin, and corepack refuses a semver
+# range there. --frozen-lockfile keeps the dependency tree reproducible.
+FROM base AS pnpm
+RUN npm i -g pnpm@12
+
 # Install dependencies only when needed
-FROM base AS deps
+FROM pnpm AS deps
 WORKDIR /app
 
 # Install dependencies based on the preferred package manager
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-RUN corepack enable pnpm && pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
 # Runtime dependency tree only. Everything in devDependencies (vite/rollup,
 # vitest + jsdom, playwright, tsc, drizzle-kit, oxlint/oxfmt native binaries,
 # tailwind oxide, @types/*) is build-time-only: server.mjs and dist/server
 # import nothing outside `dependencies`, so the published image gets a fresh
 # --prod install instead of the full tree from `deps`.
-FROM base AS prod-deps
+FROM pnpm AS prod-deps
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-RUN corepack enable pnpm && pnpm install --frozen-lockfile --prod
+RUN pnpm install --frozen-lockfile --prod
 
 # Build the SPA (dist/client) and the server bundle (dist/server)
-FROM base AS builder
+FROM pnpm AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 ENV NODE_ENV production
-RUN corepack enable pnpm && pnpm build
+RUN pnpm build
 
 # Production image: single node process serving the SPA, the REST routes and the
 # server functions. Rules are applied from ./drizzle at startup (see server.mjs).

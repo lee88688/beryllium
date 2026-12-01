@@ -94,7 +94,7 @@ EPUB 上传后会转换成 asar（asar 与 tar 类似，存的是解压后的文
 
 ## 如何开发
 
-需要 Node.js ≥ 24 与 pnpm（`corepack enable pnpm` 即可）。
+需要 Node.js ≥ 24 与 pnpm ≥ 12.13（`npm i -g pnpm@12` 即可；corepack 无法解析最低版本区间）。
 
 渲染内核 foliate-js 以 git submodule 固定引入（`vendor/foliate-js`，commit 见 `git submodule status`），因此**克隆时必须带上子模块**：
 

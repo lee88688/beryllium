@@ -14,6 +14,10 @@ jobs:
         with:
           submodules: true
       - uses: pnpm/action-setup@v4
+        with:
+          # package.json only declares a minimum pnpm version (devEngines), so
+          # the version to install has to be spelled out for the action.
+          version: 12
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -30,6 +34,8 @@ jobs:
         with:
           submodules: true
       - uses: pnpm/action-setup@v4
+        with:
+          version: 12
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -45,6 +51,8 @@ jobs:
         with:
           submodules: true
       - uses: pnpm/action-setup@v4
+        with:
+          version: 12
       - uses: actions/setup-node@v4
         with:
           node-version: 24
